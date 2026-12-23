@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="A responsive two-player Tic-Tac-Toe game. Play X and O with a friend. Built as the GitHub Pages frontend for a Java Spring Boot project.">
+  <title>Tic-Tac-Toe | Java Web Project</title>
+  <style>
+    :root { color-scheme: dark; --bg:#101522; --panel:#192235; --panel2:#222e45; --text:#f4f7ff; --muted:#aab6ca; --blue:#73b7ff; --pink:#ff8ca8; --green:#77e0b5; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:24px; font-family:Inter,Segoe UI,Arial,sans-serif; color:var(--text); background:radial-gradient(circle at top,#263956 0,#101522 55%); }
+    .app { width:min(100%,480px); padding:30px; border:1px solid #34425b; border-radius:24px; background:rgba(25,34,53,.94); box-shadow:0 24px 80px #0007; text-align:center; }
+    .eyebrow { color:var(--green); text-transform:uppercase; letter-spacing:.18em; font-size:.72rem; font-weight:800; }
+    h1 { margin:10px 0 8px; font-size:clamp(2rem,8vw,3rem); letter-spacing:-.05em; }
+    .intro { margin:0 auto 24px; max-width:330px; color:var(--muted); line-height:1.55; }
+    .score { display:flex; gap:12px; margin-bottom:18px; }
+    .score-card { flex:1; padding:12px; border-radius:14px; background:var(--panel2); }
+    .score-card strong { display:block; font-size:1.5rem; }
+    .score-card span { color:var(--muted); font-size:.8rem; }
+    .x { color:var(--blue); } .o { color:var(--pink); }
+    .status { min-height:28px; margin:12px 0 18px; font-weight:700; }
+    .board { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; width:min(100%,360px); margin:0 auto 22px; }
+    .cell { aspect-ratio:1; border:1px solid #3a4963; border-radius:16px; background:#111a2a; color:var(--text); font-size:clamp(2.5rem,12vw,4rem); font-weight:800; cursor:pointer; transition:transform .15s,background .15s,border-color .15s; }
+    .cell:hover:not(:disabled) { transform:translateY(-2px); background:#263650; border-color:#7f9fc8; }
+    .cell:disabled { cursor:default; }
+    .cell.winner { background:#174b40; border-color:var(--green); }
+    .actions { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
+    button.action { border:0; border-radius:12px; padding:12px 18px; font-weight:800; cursor:pointer; background:var(--green); color:#10251f; }
+    button.secondary { background:#34425b; color:var(--text); }
+    button:focus-visible { outline:3px solid white; outline-offset:3px; }
+    .note { margin:22px 0 0; color:var(--muted); font-size:.78rem; line-height:1.5; }
+    @media(max-width:420px) { .app{padding:22px 16px;} .board{gap:8px;} }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="eyebrow">Two-player browser game</div>
+    <h1>Tic-Tac-Toe</h1>
+    <p class="intro">Take turns, make a line of three, and win. Challenge a friend on the same device.</p>
+    <section class="score" aria-label="Game score">
+      <div class="score-card"><strong class="x" id="xScore">0</strong><span>Player X wins</span></div>
+      <div class="score-card"><strong id="drawScore">0</strong><span>Draws</span></div>
+      <div class="score-card"><strong class="o" id="oScore">0</strong><span>Player O wins</span></div>
+    </section>
+    <div class="status" id="status" role="status" aria-live="polite">Player X's turn</div>
+    <section class="board" id="board" aria-label="Tic-Tac-Toe board">
+      <button class="cell" data-index="0" aria-label="Cell 1"></button>
+      <button class="cell" data-index="1" aria-label="Cell 2"></button>
+      <button class="cell" data-index="2" aria-label="Cell 3"></button>
+      <button class="cell" data-index="3" aria-label="Cell 4"></button>
+      <button class="cell" data-index="4" aria-label="Cell 5"></button>
+      <button class="cell" data-index="5" aria-label="Cell 6"></button>
+      <button class="cell" data-index="6" aria-label="Cell 7"></button>
+      <button class="cell" data-index="7" aria-label="Cell 8"></button>
+      <button class="cell" data-index="8" aria-label="Cell 9"></button>
+    </section>
+    <div class="actions">
+      <button class="action" id="newGame">New game</button>
+      <button class="action secondary" id="resetScore">Reset score</button>
+    </div>
+    <p class="note">GitHub Pages edition · HTML, CSS and JavaScript frontend.<br>The Java Spring Boot REST API source code is also included in this repository.</p>
+  </main>
+  <script>
+    const cells = Array.from(document.querySelectorAll('.cell'));
+    const statusText = document.getElementById('status');
+    const winningLines = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    let board = Array(9).fill('');
+    let currentPlayer = 'X';
+    let gameOver = false;
+    let scores = { X: 0, O: 0, draw: 0 };
+
+    function findWinningLine() {
+      return winningLines.find(line => line.every(index => board[index] === currentPlayer)) || null;
+    }
+
+    function updateScore() {
+      document.getElementById('xScore').textContent = scores.X;
+      document.getElementById('oScore').textContent = scores.O;
+      document.getElementById('drawScore').textContent = scores.draw;
+    }
+
+    function playMove(index) {
+      if (gameOver || board[index] !== '') return;
+      board[index] = currentPlayer;
+      cells[index].textContent = currentPlayer;
+      cells[index].classList.add(currentPlayer.toLowerCase());
+      cells[index].disabled = true;
+      cells[index].setAttribute('aria-label', `Cell ${index + 1}: ${currentPlayer}`);
+
+      const winningLine = findWinningLine();
+      if (winningLine) {
+        gameOver = true;
+        winningLine.forEach(position => cells[position].classList.add('winner'));
+        statusText.textContent = `Player ${currentPlayer} wins!`;
+        scores[currentPlayer]++;
+        updateScore();
+        cells.forEach(cell => cell.disabled = true);
+      } else if (board.every(cell => cell !== '')) {
+        gameOver = true;
+        statusText.textContent = "It's a draw!";
+        scores.draw++;
+        updateScore();
+      } else {
+        currentPlayer = currentPlayer === 'X' ? 'O' : 'X';
+        statusText.textContent = `Player ${currentPlayer}'s turn`;
+      }
+    }
+
+    function newGame() {
+      board = Array(9).fill('');
+      currentPlayer = 'X';
+      gameOver = false;
+      statusText.textContent = "Player X's turn";
+      cells.forEach((cell, index) => {
+        cell.textContent = '';
+        cell.disabled = false;
+        cell.classList.remove('x', 'o', 'winner');
+        cell.setAttribute('aria-label', `Cell ${index + 1}`);
+      });
+    }
+
+    cells.forEach(cell => cell.addEventListener('click', () => playMove(Number(cell.dataset.index))));
+    document.getElementById('newGame').addEventListener('click', newGame);
+    document.getElementById('resetScore').addEventListener('click', () => {
+      scores = { X: 0, O: 0, draw: 0 };
+      updateScore();
+      newGame();
+    });
+  </script>
+</body>
+</html>
